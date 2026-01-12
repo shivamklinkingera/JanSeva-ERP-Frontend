@@ -1,0 +1,71 @@
+'use client'
+
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import { Stethoscope } from 'lucide-react'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { roleMenuItems } from '@/lib/constants/navigation'
+
+export default function Sidebar({ role = 'patient', user, mobile = false, onItemClick }) {
+  const pathname = usePathname()
+  const menuItems = roleMenuItems[role] || roleMenuItems.patient
+  const userInitials = user?.user_metadata?.full_name?.split(' ').map(n => n[0]).join('') || 'U'
+
+  return (
+    <div className={`flex flex-col h-full ${mobile ? 'p-4' : 'p-6'}`}>
+      {/* Logo */}
+      <div className="flex items-center gap-3 mb-8">
+        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 text-white">
+          <Stethoscope className="h-6 w-6" />
+        </div>
+        <div className="flex flex-col">
+          <span className="text-lg font-bold text-gray-900">JanSeva</span>
+          <span className="text-xs text-gray-500 uppercase tracking-wide">
+            {role.replace('_', ' ')}
+          </span>
+        </div>
+      </div>
+
+      {/* Navigation */}
+      <nav className="flex-1 space-y-2">
+        {menuItems.map((item) => {
+          const isActive = pathname === item.href
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${
+                isActive 
+                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg' 
+                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
+              }`}
+              onClick={onItemClick}
+            >
+              <item.icon className={`h-5 w-5 ${isActive ? 'text-white' : 'text-gray-400'}`} />
+              {item.name}
+            </Link>
+          )
+        })}
+      </nav>
+
+      {/* User Info */}
+      <div className="mt-auto pt-4 border-t border-gray-200">
+        <div className="flex items-center gap-3 p-3 rounded-lg bg-gray-50">
+          <Avatar className="h-8 w-8">
+            <AvatarFallback className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-sm">
+              {userInitials}
+            </AvatarFallback>
+          </Avatar>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-medium text-gray-900 truncate">
+              {user?.user_metadata?.full_name || 'User'}
+            </p>
+            <p className="text-xs text-gray-500 capitalize">
+              {role.replace('_', ' ')}
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
