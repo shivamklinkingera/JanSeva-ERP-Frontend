@@ -1,4 +1,4 @@
-# Janseva Medical ERP - Demo Login Credential
+# Janseva Medical ERP - Demo Login Credentials
 
 ## 🔐 Demo User Accounts
 
