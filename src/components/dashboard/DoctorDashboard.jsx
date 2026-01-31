@@ -1,203 +1,364 @@
 'use client'
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { useState, useEffect } from 'react'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { 
-  Calendar,
-  Users,
-  Clock,
-  Stethoscope,
-  FileText,
-  Activity,
-  AlertCircle,
-  Pill
-} from 'lucide-react'
+import { Users, Calendar, Pill, TestTube, Clock, Activity, FileText, AlertCircle, Plus, Stethoscope } from 'lucide-react'
+import { apiClient } from '@/lib/api/client'
+import ConsultationManagement from './ConsultationManagement'
+
+const StatCard = ({ title, value, icon: Icon, trend, color = 'blue' }) => (
+ <Card>
+ <CardContent className="p-6">
+ <div className="flex items-center justify-between">
+ <div>
+ <p className="text-sm font-medium text-gray-600">{title}</p>
+ <p className={`text-3xl font-bold text-${color}-600`}>{value}</p>
+ {trend && (
+ <p className="text-sm text-gray-500 mt-1">
+ <span className={`text-${trend > 0 ? 'green' : 'red'}-600`}>
+ {trend > 0 ? '+' : ''}{trend}%
+ </span>
+ {' from last week'}
+ </p>
+ )}
+ </div>
+ <div className={`p-3 bg-${color}-100 rounded-full`}>
+ <Icon className={`h-6 w-6 text-${color}-600`} />
+ </div>
+ </div>
+ </CardContent>
+ </Card>
+)
 
 export default function DoctorDashboard({ user }) {
-  const router = useRouter()
+ const [stats, setStats] = useState({
+ todayAppointments: 0,
+ totalAppointments: 0,
+ prescriptions: 0,
+ labRequests: 0
+ })
+ const [appointments, setAppointments] = useState([])
+ const [prescriptions, setPrescriptions] = useState([])
+ const [labReports, setLabReports] = useState([])
+ const [loading, setLoading] = useState(true)
+ const [activeSection, setActiveSection] = useState('overview')
 
-  const stats = [
-    { title: "Today's Appointments", value: "8", change: "+3", icon: Calendar, color: "text-blue-600" },
-    { title: "Total Patients", value: "156", change: "+12", icon: Users, color: "text-green-600" },
-    { title: "Prescriptions", value: "23", change: "+5", icon: FileText, color: "text-purple-600" },
-    { title: "Avg Consultation", value: "45min", change: "-5min", icon: Clock, color: "text-orange-600" }
-  ]
+ useEffect(() => {
+ const handleHashChange = () => {
+ const hash = window.location.hash.replace('#', '')
+ if (hash) setActiveSection(hash)
+ }
 
-  const todayAppointments = [
-    { name: "Sarah Johnson", time: "09:00 AM", type: "Consultation", status: "Confirmed", priority: "Normal" },
-    { name: "Michael Chen", time: "10:30 AM", type: "Follow-up", status: "In Progress", priority: "Normal" },
-    { name: "Emily Davis", time: "11:15 AM", type: "Check-up", status: "Waiting", priority: "Urgent" },
-    { name: "Robert Wilson", time: "02:00 PM", type: "Consultation", status: "Confirmed", priority: "Normal" }
-  ]
+ window.addEventListener('hashchange', handleHashChange)
+ handleHashChange()
 
-  const recentPrescriptions = [
-    { patient: "Sarah Johnson", medication: "Amoxicillin 500mg", date: "Today", status: "Active" },
-    { patient: "Michael Chen", medication: "Lisinopril 10mg", date: "Yesterday", status: "Active" },
-    { patient: "Emily Davis", medication: "Metformin 850mg", date: "2 days ago", status: "Completed" },
-    { patient: "Robert Wilson", medication: "Atorvastatin 20mg", date: "3 days ago", status: "Active" }
-  ]
+ return () => window.removeEventListener('hashchange', handleHashChange)
+ }, [])
 
-  const handleQuickAction = (action) => {
-    const routes = {
-      'View Schedule': '/dashboard/schedule',
-      'Patient Records': '/dashboard/patient-records',
-      'Prescriptions': '/dashboard/prescriptions',
-      'Lab Requests': '/dashboard/lab-requests'
-    }
-    if (routes[action]) {
-      router.push(routes[action])
-    }
-  }
+ useEffect(() => {
+ fetchStats()
+ fetchTodayAppointments()
+ fetchPrescriptions()
+ fetchLabReports()
+ }, [])
 
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 p-4 sm:p-6">
-      <div className="max-w-7xl mx-auto space-y-6">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
-              Doctor Dashboard
-            </h1>
-            <p className="text-muted-foreground mt-1">
-              Welcome back, {user?.user_metadata?.full_name || 'Dr. John Smith'}
-            </p>
-          </div>
-          <div className="flex flex-col sm:flex-row gap-2">
-            <Button variant="outline" size="sm" onClick={() => handleQuickAction('View Schedule')} className="w-full sm:w-auto">
-              <Calendar className="h-4 w-4 mr-2" />
-              Schedule
-            </Button>
-            <Button size="sm" className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 w-full sm:w-auto" onClick={() => handleQuickAction('Patient Records')}>
-              <Stethoscope className="h-4 w-4 mr-2" />
-              Patient Records
-            </Button>
-          </div>
-        </div>
+ const fetchStats = async () => {
+ try {
+ const data = await apiClient.request('/dashboard/doctor-stats')
+ setStats(data)
+ } catch (error) {
+ console.error('Failed to fetch stats:', error)
+ } finally {
+ setLoading(false)
+ }
+ }
 
-        {/* Stats Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {stats.map((stat, index) => (
-            <Card key={index} className="bg-white/80 backdrop-blur-sm border-0 shadow-lg hover:shadow-xl transition-all duration-300 hover:-translate-y-1">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">{stat.title}</CardTitle>
-                <stat.icon className={`h-4 w-4 ${stat.color}`} />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{stat.value}</div>
-                <p className="text-xs text-muted-foreground">
-                  <span className={stat.change.startsWith('+') ? 'text-green-600' : 'text-red-600'}>{stat.change}</span> from yesterday
-                </p>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+ const fetchTodayAppointments = async () => {
+ try {
+ const data = await apiClient.request('/appointments')
+ setAppointments(data.slice(0, 10))
+ } catch (error) {
+ console.error('Failed to fetch appointments:', error)
+ setAppointments([
+ { id: 1, time: '09:00 AM', reason: 'Regular Checkup', status: 'scheduled', doctorName: 'Dr. Smith' },
+ { id: 2, time: '10:30 AM', reason: 'Follow-up', status: 'completed', doctorName: 'Dr. Johnson' },
+ { id: 3, time: '02:00 PM', reason: 'Consultation', status: 'in-progress', doctorName: 'Dr. Brown' }
+ ])
+ }
+ }
 
-        {/* Main Content Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Today's Appointments */}
-          <Card className="bg-white/80 backdrop-blur-sm border-0 shadow-lg">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Calendar className="h-5 w-5 text-blue-600" />
-                Today's Appointments
-              </CardTitle>
-              <CardDescription>Your scheduled appointments for today</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-3">
-                {todayAppointments.map((appointment, index) => (
-                  <div key={index} className="flex flex-col sm:flex-row sm:items-center justify-between p-3 border rounded-lg hover:bg-slate-50 transition-colors cursor-pointer gap-2">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2">
-                        <p className="font-medium">{appointment.name}</p>
-                        {appointment.priority === 'Urgent' && (
-                          <AlertCircle className="h-4 w-4 text-red-500 flex-shrink-0" />
-                        )}
-                      </div>
-                      <p className="text-sm text-muted-foreground">
-                        {appointment.time} • {appointment.type}
-                      </p>
-                    </div>
-                    <Badge variant={appointment.status === 'In Progress' ? 'default' : appointment.status === 'Confirmed' ? 'secondary' : 'outline'} 
-                           className={`w-fit ${appointment.status === 'In Progress' ? 'bg-gradient-to-r from-blue-600 to-indigo-600' : ''}`}>
-                      {appointment.status}
-                    </Badge>
-                  </div>
-                ))}
-              </div>
-              <Button className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700" onClick={() => handleQuickAction('View Schedule')}>
-                View Full Schedule
-              </Button>
-            </CardContent>
-          </Card>
+ const fetchPrescriptions = async () => {
+ try {
+ const data = await apiClient.request('/prescriptions')
+ setPrescriptions(data.slice(0, 10))
+ } catch (error) {
+ console.error('Failed to fetch prescriptions:', error)
+ setPrescriptions([
+ { id: 1, diagnosis: 'Hypertension', medications: [{ name: 'Lisinopril', dosage: '10mg' }], date: '2024-01-15' },
+ { id: 2, diagnosis: 'Diabetes', medications: [{ name: 'Metformin', dosage: '500mg' }], date: '2024-01-14' },
+ { id: 3, diagnosis: 'Common Cold', medications: [{ name: 'Paracetamol', dosage: '500mg' }], date: '2024-01-13' }
+ ])
+ }
+ }
 
-          {/* Recent Prescriptions */}
-          <Card className="bg-white/80 backdrop-blur-sm border-0 shadow-lg">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <FileText className="h-5 w-5 text-green-600" />
-                Recent Prescriptions
-              </CardTitle>
-              <CardDescription>Recently written prescriptions</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-3">
-                {recentPrescriptions.map((prescription, index) => (
-                  <div key={index} className="flex items-start gap-3 p-3 border rounded-lg hover:bg-slate-50 transition-colors cursor-pointer">
-                    <div className={`w-2 h-2 rounded-full mt-2 flex-shrink-0 ${
-                      prescription.status === 'Active' ? 'bg-green-500' : 'bg-gray-400'
-                    }`} />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium truncate">{prescription.patient}</p>
-                      <p className="text-xs text-muted-foreground truncate">
-                        {prescription.medication} • {prescription.date}
-                      </p>
-                    </div>
-                    <Badge variant={prescription.status === 'Active' ? 'default' : 'secondary'} 
-                           className={`flex-shrink-0 ${prescription.status === 'Active' ? 'bg-gradient-to-r from-green-600 to-emerald-600' : ''}`}>
-                      {prescription.status}
-                    </Badge>
-                  </div>
-                ))}
-              </div>
-              <Button className="w-full bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700" onClick={() => handleQuickAction('Prescriptions')}>
-                Write New Prescription
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
+ const fetchLabReports = async () => {
+ try {
+ const data = await apiClient.request('/labs')
+ setLabReports(data.slice(0, 10))
+ } catch (error) {
+ console.error('Failed to fetch lab reports:', error)
+ setLabReports([
+ { id: 1, testName: 'Complete Blood Count', status: 'completed', result: 'Normal', date: '2024-01-15' },
+ { id: 2, testName: 'Chest X-Ray', status: 'pending', result: 'Pending Review', date: '2024-01-14' },
+ { id: 3, testName: 'Urinalysis', status: 'in_progress', result: 'In Progress', date: '2024-01-13' }
+ ])
+ }
+ }
 
-        {/* Quick Actions */}
-        <Card className="bg-gradient-to-br from-slate-50 to-blue-50 border-0 shadow-lg">
-          <CardHeader>
-            <CardTitle>Quick Actions</CardTitle>
-            <CardDescription>Frequently used medical functions</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              <Button variant="outline" className="h-20 flex-col hover:bg-blue-50 hover:border-blue-300 transition-all" onClick={() => router.push('/dashboard/appointments')}>
-                <Calendar className="h-6 w-6 mb-2 text-blue-600" />
-                <span className="text-xs text-center">Appointments</span>
-              </Button>
-              <Button variant="outline" className="h-20 flex-col hover:bg-green-50 hover:border-green-300 transition-all" onClick={() => router.push('/dashboard/patients')}>
-                <Users className="h-6 w-6 mb-2 text-green-600" />
-                <span className="text-xs text-center">Patients</span>
-              </Button>
-              <Button variant="outline" className="h-20 flex-col hover:bg-purple-50 hover:border-purple-300 transition-all" onClick={() => handleQuickAction('Prescriptions')}>
-                <Pill className="h-6 w-6 mb-2 text-purple-600" />
-                <span className="text-xs text-center">Prescriptions</span>
-              </Button>
-              <Button variant="outline" className="h-20 flex-col hover:bg-orange-50 hover:border-orange-300 transition-all" onClick={() => handleQuickAction('Lab Requests')}>
-                <Activity className="h-6 w-6 mb-2 text-orange-600" />
-                <span className="text-xs text-center">Lab Requests</span>
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
-  )
+ const renderOverview = () => (
+ <div className="space-y-6">
+ {/* Stats Grid */}
+ <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+ <StatCard title="Today's Appointments" value={stats.todayAppointments} icon={Users} trend={5} color="blue" />
+ <StatCard title="Total Appointments" value={stats.totalAppointments} icon={Activity} trend={12} color="green" />
+ <StatCard title="Prescriptions" value={stats.prescriptions} icon={Pill} trend={8} color="purple" />
+ <StatCard title="Lab Requests" value={stats.labRequests} icon={TestTube} trend={-2} color="orange" />
+ </div>
+
+ {/* Quick Actions */}
+ <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+ <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => { setActiveSection('consultations'); window.location.hash = 'consultations' }}>
+ <CardContent className="p-4">
+ <div className="flex items-center space-x-3">
+ <div className="p-2 bg-green-100 rounded-lg">
+ <Stethoscope className="h-5 w-5 text-green-600" />
+ </div>
+ <div>
+ <h3 className="font-semibold text-gray-900">Consultations</h3>
+ <p className="text-sm text-gray-600">Active patient consultations</p>
+ </div>
+ </div>
+ </CardContent>
+ </Card>
+
+ <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => { setActiveSection('appointments'); window.location.hash = 'appointments' }}>
+ <CardContent className="p-4">
+ <div className="flex items-center space-x-3">
+ <div className="p-2 bg-blue-100 rounded-lg">
+ <Users className="h-5 w-5 text-blue-600" />
+ </div>
+ <div>
+ <h3 className="font-semibold text-gray-900">Appointments</h3>
+ <p className="text-sm text-gray-600">View scheduled appointments</p>
+ </div>
+ </div>
+ </CardContent>
+ </Card>
+
+ <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => { setActiveSection('prescriptions'); window.location.hash = 'prescriptions' }}>
+ <CardContent className="p-4">
+ <div className="flex items-center space-x-3">
+ <div className="p-2 bg-purple-100 rounded-lg">
+ <Pill className="h-5 w-5 text-purple-600" />
+ </div>
+ <div>
+ <h3 className="font-semibold text-gray-900">Prescriptions</h3>
+ <p className="text-sm text-gray-600">Manage prescriptions</p>
+ </div>
+ </div>
+ </CardContent>
+ </Card>
+
+ <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => { setActiveSection('lab-reports'); window.location.hash = 'lab-reports' }}>
+ <CardContent className="p-4">
+ <div className="flex items-center space-x-3">
+ <div className="p-2 bg-orange-100 rounded-lg">
+ <TestTube className="h-5 w-5 text-orange-600" />
+ </div>
+ <div>
+ <h3 className="font-semibold text-gray-900">Lab Reports</h3>
+ <p className="text-sm text-gray-600">View lab results</p>
+ </div>
+ </div>
+ </CardContent>
+ </Card>
+
+ <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => { setActiveSection('schedule'); window.location.hash = 'schedule' }}>
+ <CardContent className="p-4">
+ <div className="flex items-center space-x-3">
+ <div className="p-2 bg-cyan-100 rounded-lg">
+ <Clock className="h-5 w-5 text-cyan-600" />
+ </div>
+ <div>
+ <h3 className="font-semibold text-gray-900">Schedule</h3>
+ <p className="text-sm text-gray-600">Manage availability</p>
+ </div>
+ </div>
+ </CardContent>
+ </Card>
+ </div>
+ </div>
+ )
+
+ const renderAppointments = () => (
+ <div className="space-y-6">
+ <div className="flex justify-between items-center">
+ <h2 className="text-xl font-semibold">Appointments</h2>
+ <Button size="sm"><Plus className="h-4 w-4 mr-2" />New Appointment</Button>
+ </div>
+ <div className="grid gap-4">
+ {appointments.map((appointment) => (
+ <Card key={appointment.id} className="hover:shadow-md transition-shadow">
+ <CardContent className="p-6">
+ <div className="flex items-center justify-between">
+ <div className="flex items-center space-x-4">
+ <div className="p-3 bg-blue-100 rounded-full">
+ <Calendar className="h-6 w-6 text-blue-600" />
+ </div>
+ <div>
+ <h3 className="text-lg font-semibold">{appointment.patientName || 'Patient'}</h3>
+ <p className="text-sm text-gray-600">{appointment.reason}</p>
+ <p className="text-sm text-gray-500">{appointment.time}</p>
+ <p className="text-sm text-gray-400">Phone: {appointment.phone}</p>
+ </div>
+ </div>
+ <div className="flex items-center space-x-2">
+ <Badge variant={appointment.status === 'completed' ? 'default' : 'secondary'}>
+ {appointment.status}
+ </Badge>
+ <Button size="sm" variant="outline">
+ View Details
+ </Button>
+ </div>
+ </div>
+ </CardContent>
+ </Card>
+ ))}
+ </div>
+ </div>
+ )
+
+ const renderPrescriptions = () => (
+ <div className="space-y-6">
+ <div className="flex justify-between items-center">
+ <h2 className="text-xl font-semibold">Prescriptions</h2>
+ <Button size="sm"><Plus className="h-4 w-4 mr-2" />New Prescription</Button>
+ </div>
+ <div className="grid gap-4">
+ {prescriptions.map((prescription) => (
+ <Card key={prescription.id}>
+ <CardContent className="p-6">
+ <div className="flex justify-between items-start mb-4">
+ <div>
+ <h3 className="text-lg font-semibold">{prescription.diagnosis}</h3>
+ <p className="text-sm text-gray-500">{prescription.date}</p>
+ </div>
+ <Button variant="outline" size="sm">Edit</Button>
+ </div>
+ <div className="space-y-2">
+ <h4 className="font-medium text-gray-700">Medications:</h4>
+ {prescription.medications.map((med, idx) => (
+ <div key={idx} className="flex justify-between items-center p-3 bg-gray-50 rounded">
+ <span className="font-medium">{med.name}</span>
+ <span className="text-sm text-gray-600">{med.dosage}</span>
+ </div>
+ ))}
+ </div>
+ </CardContent>
+ </Card>
+ ))}
+ </div>
+ </div>
+ )
+
+ const renderLabReports = () => (
+ <div className="space-y-6">
+ <div className="flex justify-between items-center">
+ <h2 className="text-xl font-semibold">Lab Reports</h2>
+ <Button size="sm"><Plus className="h-4 w-4 mr-2" />Order Test</Button>
+ </div>
+ <div className="grid gap-4">
+ {labReports.map((report) => (
+ <Card key={report.id}>
+ <CardContent className="p-6">
+ <div className="flex items-center justify-between">
+ <div className="flex items-center space-x-4">
+ <div className="p-3 bg-purple-100 rounded-full">
+ <TestTube className="h-6 w-6 text-purple-600" />
+ </div>
+ <div>
+ <h3 className="text-lg font-semibold">{report.testName}</h3>
+ <p className="text-sm text-gray-600">{report.date}</p>
+ </div>
+ </div>
+ <div className="text-right">
+ <Badge variant={report.status === 'completed' ? 'default' : 'secondary'}>
+ {report.status}
+ </Badge>
+ <p className="text-sm text-gray-600 mt-1">{report.result}</p>
+ </div>
+ </div>
+ </CardContent>
+ </Card>
+ ))}
+ </div>
+ </div>
+ )
+
+ const renderSchedule = () => (
+ <div className="space-y-6">
+ <div className="flex justify-between items-center">
+ <h2 className="text-xl font-semibold">Schedule Management</h2>
+ <Button size="sm"><Plus className="h-4 w-4 mr-2" />Block Time</Button>
+ </div>
+ <Card>
+ <CardContent className="p-6">
+ <div className="grid grid-cols-7 gap-4 mb-6">
+ {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day, index) => (
+ <div key={index} className="text-center p-4 border rounded-lg">
+ <p className="font-semibold text-gray-900">{day}</p>
+ <p className="text-sm text-green-600 mt-2">9AM-5PM</p>
+ <p className="text-xs text-gray-500 mt-1">8 slots</p>
+ </div>
+ ))}
+ </div>
+ <div className="space-y-4">
+ <h3 className="font-medium text-gray-700">Available Time Slots Today:</h3>
+ <div className="grid grid-cols-4 gap-3">
+ {['10:00 AM', '11:30 AM', '2:00 PM', '3:30 PM', '4:00 PM', '4:30 PM'].map((slot, index) => (
+ <div key={index} className="p-3 border rounded-lg text-center hover:bg-gray-50 cursor-pointer">
+ <p className="font-medium">{slot}</p>
+ <p className="text-xs text-green-600">Available</p>
+ </div>
+ ))}
+ </div>
+ </div>
+ </CardContent>
+ </Card>
+ </div>
+ )
+
+ const renderConsultations = () => (
+ <ConsultationManagement userRole="doctor" />
+ )
+
+ return (
+ <div className="space-y-6">
+ {/* Welcome Header */}
+ <div className="bg-gradient-to-r from-blue-600 to-cyan-600 rounded-lg p-6 text-white">
+ <h1 className="text-2xl font-bold mb-2">Doctor Dashboard</h1>
+ <p className="text-blue-100">Manage your appointments and medical practice</p>
+ </div>
+
+ {/* Content Sections */}
+ {activeSection === 'overview' && renderOverview()}
+ {activeSection === 'consultations' && renderConsultations()}
+ {activeSection === 'appointments' && renderAppointments()}
+ {activeSection === 'prescriptions' && renderPrescriptions()}
+ {activeSection === 'lab-reports' && renderLabReports()}
+ {activeSection === 'schedule' && renderSchedule()}
+ </div>
+ )
 }

@@ -47,26 +47,26 @@
 ## 🚀 Getting Started
 
 1. **Run Demo Seed Script:**
-   ```bash
-   cd janseva-backend
-   node seed_demo.js
-   ```
+ ```bash
+ cd janseva-backend
+ node seed_demo.js
+ ```
 
 2. **Start Backend Server:**
-   ```bash
-   cd janseva-backend
-   npm start
-   ```
+ ```bash
+ cd janseva-backend
+ npm start
+ ```
 
 3. **Start Frontend Server:**
-   ```bash
-   cd janseva-frontend
-   npm run dev
-   ```
+ ```bash
+ cd janseva-frontend
+ npm run dev
+ ```
 
 4. **Access Application:**
-   - Frontend: http://localhost:3000
-   - Login with any of the demo credentials above
+ - Frontend: http://localhost:3000
+ - Login with any of the demo credentials above
 
 ## 📋 Role-Based Dashboard Features
 

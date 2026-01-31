@@ -1,154 +1,287 @@
 'use client'
 
-import { useState } from 'react'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { useState, useEffect } from 'react'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Calendar, Clock, Users, Plus, Edit } from 'lucide-react'
+import { Calendar, Clock, User, Settings, Plus, Edit } from 'lucide-react'
+
+const StatCard = ({ title, value, icon: Icon, color = 'blue' }) => (
+ <Card className="hover:shadow-md transition-shadow duration-200">
+ <CardContent className="p-6">
+ <div className="flex items-center justify-between">
+ <div className="space-y-2">
+ <p className="text-sm font-medium text-gray-600">{title}</p>
+ <p className={`text-3xl font-bold text-${color}-600`}>{value}</p>
+ </div>
+ <div className={`p-4 bg-${color}-100 rounded-xl`}>
+ <Icon className={`h-8 w-8 text-${color}-600`} />
+ </div>
+ </div>
+ </CardContent>
+ </Card>
+)
+
+const TimeSlot = ({ time, isAvailable, hasAppointment, patientName, onEdit }) => (
+ <div className={`p-4 rounded-lg border-2 transition-all duration-200 ${
+ hasAppointment
+ ? 'border-blue-200 bg-blue-50'
+ : isAvailable
+ ? 'border-green-200 bg-green-50 hover:bg-green-100'
+ : 'border-gray-200 bg-gray-50'
+ }`}>
+ <div className="flex items-center justify-between">
+ <div className="flex items-center space-x-3">
+ <Clock className={`h-5 w-5 ${
+ hasAppointment ? 'text-blue-600' : isAvailable ? 'text-green-600' : 'text-gray-400'
+ }`} />
+ <span className="font-medium text-gray-900">{time}</span>
+ </div>
+
+ <div className="flex items-center space-x-2">
+ {hasAppointment ? (
+ <>
+ <Badge className="bg-blue-100 text-blue-800">
+ <User className="h-3 w-3 mr-1" />
+ {patientName}
+ </Badge>
+ <Button size="sm" variant="outline" onClick={() => onEdit(time)}>
+ <Edit className="h-3 w-3" />
+ </Button>
+ </>
+ ) : isAvailable ? (
+ <Badge className="bg-green-100 text-green-800">Available</Badge>
+ ) : (
+ <Badge className="bg-gray-100 text-gray-800">Unavailable</Badge>
+ )}
+ </div>
+ </div>
+ </div>
+)
+
+const DaySchedule = ({ day, date, slots, onEditSlot }) => (
+ <Card>
+ <CardHeader className="pb-4">
+ <div className="flex items-center justify-between">
+ <div>
+ <CardTitle className="text-lg font-semibold">{day}</CardTitle>
+ <p className="text-sm text-gray-600">{date}</p>
+ </div>
+ <Button size="sm" variant="outline">
+ <Settings className="h-4 w-4 mr-2" />
+ Edit Hours
+ </Button>
+ </div>
+ </CardHeader>
+ <CardContent className="space-y-3">
+ {slots.map((slot, index) => (
+ <TimeSlot
+ key={index}
+ time={slot.time}
+ isAvailable={slot.isAvailable}
+ hasAppointment={slot.hasAppointment}
+ patientName={slot.patientName}
+ onEdit={onEditSlot}
+ />
+ ))}
+ </CardContent>
+ </Card>
+)
 
 export default function SchedulePage() {
-  const [showAddSchedule, setShowAddSchedule] = useState(false)
+ const [schedule, setSchedule] = useState({})
+ const [loading, setLoading] = useState(true)
+ const [stats, setStats] = useState({
+ totalSlots: 0,
+ bookedSlots: 0,
+ availableSlots: 0,
+ workingDays: 0
+ })
 
-  const schedules = [
-    { doctor: 'Dr. Rajesh Kumar', specialty: 'Cardiologist', shift: 'Morning', time: '09:00 - 13:00', days: 'Mon-Fri', patients: 8 },
-    { doctor: 'Dr. Priya Sharma', specialty: 'Pediatrician', shift: 'Full Day', time: '08:30 - 18:30', days: 'Mon-Sat', patients: 12 },
-    { doctor: 'Dr. Anil Gupta', specialty: 'General Medicine', shift: 'Evening', time: '14:00 - 20:00', days: 'Mon-Fri', patients: 6 },
-    { doctor: 'Dr. Meera Patel', specialty: 'Gynecologist', shift: 'Morning', time: '09:00 - 14:00', days: 'Tue,Thu,Sat', patients: 9 }
-  ]
+ useEffect(() => {
+ fetchSchedule()
+ }, [])
 
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">Schedule Management</h1>
-          <p className="text-muted-foreground">Manage doctor schedules and appointments</p>
-        </div>
-        <Button onClick={() => setShowAddSchedule(true)} className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700">
-          <Plus className="h-4 w-4 mr-2" />
-          Add Schedule
-        </Button>
-      </div>
+ const fetchSchedule = async () => {
+ try {
+ const mockSchedule = {
+ Monday: {
+ date: 'Jan 15, 2024',
+ slots: [
+ { time: '09:00 AM', isAvailable: false, hasAppointment: true, patientName: 'John Smith' },
+ { time: '09:30 AM', isAvailable: true, hasAppointment: false },
+ { time: '10:00 AM', isAvailable: true, hasAppointment: false },
+ { time: '10:30 AM', isAvailable: false, hasAppointment: true, patientName: 'Sarah Johnson' },
+ { time: '11:00 AM', isAvailable: true, hasAppointment: false },
+ { time: '02:00 PM', isAvailable: false, hasAppointment: true, patientName: 'Michael Brown' },
+ { time: '02:30 PM', isAvailable: true, hasAppointment: false },
+ { time: '03:00 PM', isAvailable: true, hasAppointment: false }
+ ]
+ },
+ Tuesday: {
+ date: 'Jan 16, 2024',
+ slots: [
+ { time: '09:00 AM', isAvailable: true, hasAppointment: false },
+ { time: '09:30 AM', isAvailable: true, hasAppointment: false },
+ { time: '10:00 AM', isAvailable: false, hasAppointment: true, patientName: 'Emily Davis' },
+ { time: '10:30 AM', isAvailable: true, hasAppointment: false },
+ { time: '11:00 AM', isAvailable: true, hasAppointment: false },
+ { time: '02:00 PM', isAvailable: true, hasAppointment: false },
+ { time: '02:30 PM', isAvailable: true, hasAppointment: false },
+ { time: '03:00 PM', isAvailable: true, hasAppointment: false }
+ ]
+ },
+ Wednesday: {
+ date: 'Jan 17, 2024',
+ slots: [
+ { time: '09:00 AM', isAvailable: true, hasAppointment: false },
+ { time: '09:30 AM', isAvailable: false, hasAppointment: true, patientName: 'Robert Wilson' },
+ { time: '10:00 AM', isAvailable: true, hasAppointment: false },
+ { time: '10:30 AM', isAvailable: true, hasAppointment: false },
+ { time: '11:00 AM', isAvailable: false, hasAppointment: true, patientName: 'Lisa Anderson' },
+ { time: '02:00 PM', isAvailable: true, hasAppointment: false },
+ { time: '02:30 PM', isAvailable: true, hasAppointment: false },
+ { time: '03:00 PM', isAvailable: true, hasAppointment: false }
+ ]
+ }
+ }
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card className="bg-white/80 backdrop-blur-sm border-0 shadow-lg">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Active Doctors</CardTitle>
-            <Users className="h-4 w-4 text-blue-600" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{schedules.length}</div>
-            <p className="text-xs text-muted-foreground">Scheduled today</p>
-          </CardContent>
-        </Card>
-        <Card className="bg-white/80 backdrop-blur-sm border-0 shadow-lg">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Slots</CardTitle>
-            <Calendar className="h-4 w-4 text-green-600" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">35</div>
-            <p className="text-xs text-muted-foreground">Available today</p>
-          </CardContent>
-        </Card>
-        <Card className="bg-white/80 backdrop-blur-sm border-0 shadow-lg">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Booked Slots</CardTitle>
-            <Clock className="h-4 w-4 text-purple-600" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">28</div>
-            <p className="text-xs text-muted-foreground">80% utilization</p>
-          </CardContent>
-        </Card>
-      </div>
+ setSchedule(mockSchedule)
 
-      {showAddSchedule && (
-        <Card className="bg-white/80 backdrop-blur-sm border-0 shadow-lg">
-          <CardHeader>
-            <CardTitle>Add New Schedule</CardTitle>
-            <CardDescription>Create a new doctor schedule</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <Label>Doctor</Label>
-                <select className="w-full p-2 border rounded-md">
-                  <option>Select Doctor</option>
-                  <option>Dr. Rajesh Kumar</option>
-                  <option>Dr. Priya Sharma</option>
-                </select>
-              </div>
-              <div className="space-y-2">
-                <Label>Shift Type</Label>
-                <select className="w-full p-2 border rounded-md">
-                  <option>Morning</option>
-                  <option>Evening</option>
-                  <option>Full Day</option>
-                </select>
-              </div>
-              <div className="space-y-2">
-                <Label>Start Time</Label>
-                <Input type="time" />
-              </div>
-              <div className="space-y-2">
-                <Label>End Time</Label>
-                <Input type="time" />
-              </div>
-            </div>
-            <div className="flex gap-2">
-              <Button onClick={() => setShowAddSchedule(false)} className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700">
-                Save Schedule
-              </Button>
-              <Button variant="outline" onClick={() => setShowAddSchedule(false)}>
-                Cancel
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+ // Calculate stats
+ let totalSlots = 0
+ let bookedSlots = 0
+ let availableSlots = 0
+ const workingDays = Object.keys(mockSchedule).length
 
-      <Card className="bg-white/80 backdrop-blur-sm border-0 shadow-lg">
-        <CardHeader>
-          <CardTitle>Doctor Schedules</CardTitle>
-          <CardDescription>Current doctor schedules and availability</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            {schedules.map((schedule, index) => (
-              <div key={index} className="p-4 border rounded-lg">
-                <div className="flex items-center justify-between mb-2">
-                  <div>
-                    <h4 className="font-medium">{schedule.doctor}</h4>
-                    <p className="text-sm text-muted-foreground">{schedule.specialty}</p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge variant="outline">{schedule.shift}</Badge>
-                    <Button size="sm" variant="outline">
-                      <Edit className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-                <div className="grid gap-4 md:grid-cols-3">
-                  <div>
-                    <p className="text-sm text-muted-foreground">Time</p>
-                    <p className="font-medium">{schedule.time}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Days</p>
-                    <p className="font-medium">{schedule.days}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Patients Today</p>
-                    <p className="font-medium">{schedule.patients}</p>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-    </div>
-  )
+ Object.values(mockSchedule).forEach(day => {
+ totalSlots += day.slots.length
+ bookedSlots += day.slots.filter(slot => slot.hasAppointment).length
+ availableSlots += day.slots.filter(slot => slot.isAvailable && !slot.hasAppointment).length
+ })
+
+ setStats({ totalSlots, bookedSlots, availableSlots, workingDays })
+ } catch (error) {
+ console.error('Failed to fetch schedule:', error)
+ } finally {
+ setLoading(false)
+ }
+ }
+
+ const handleEditSlot = (time) => {
+ console.log('Edit slot:', time)
+ }
+
+ return (
+ <div className="space-y-8">
+ {/* Header */}
+ <div className="bg-gradient-to-r from-indigo-600 to-purple-600 rounded-xl p-8 text-white">
+ <h1 className="text-3xl font-bold mb-3">Schedule Management</h1>
+ <p className="text-indigo-100 text-lg">Manage your availability and appointments</p>
+ </div>
+
+ {/* Stats Grid */}
+ <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+ <StatCard
+ title="Working Days"
+ value={stats.workingDays}
+ icon={Calendar}
+ color="blue"
+ />
+ <StatCard
+ title="Total Slots"
+ value={stats.totalSlots}
+ icon={Clock}
+ color="green"
+ />
+ <StatCard
+ title="Booked Slots"
+ value={stats.bookedSlots}
+ icon={User}
+ color="purple"
+ />
+ <StatCard
+ title="Available Slots"
+ value={stats.availableSlots}
+ icon={Plus}
+ color="orange"
+ />
+ </div>
+
+ {/* Quick Actions */}
+ <div className="flex flex-col sm:flex-row gap-4">
+ <Button className="bg-indigo-600 hover:bg-indigo-700">
+ <Plus className="h-4 w-4 mr-2" />
+ Add Time Slot
+ </Button>
+ <Button variant="outline">
+ <Settings className="h-4 w-4 mr-2" />
+ Manage Availability
+ </Button>
+ <Button variant="outline">
+ <Calendar className="h-4 w-4 mr-2" />
+ View Calendar
+ </Button>
+ </div>
+
+ {/* Weekly Schedule */}
+ <div className="space-y-6">
+ <h2 className="text-2xl font-semibold text-gray-900">This Week's Schedule</h2>
+
+ {loading ? (
+ <div className="text-center py-12">
+ <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto"></div>
+ <p className="mt-4 text-gray-600">Loading schedule...</p>
+ </div>
+ ) : (
+ <div className="grid gap-6">
+ {Object.entries(schedule).map(([day, dayData]) => (
+ <DaySchedule
+ key={day}
+ day={day}
+ date={dayData.date}
+ slots={dayData.slots}
+ onEditSlot={handleEditSlot}
+ />
+ ))}
+ </div>
+ )}
+ </div>
+
+ {/* Schedule Summary */}
+ <Card>
+ <CardHeader>
+ <CardTitle className="text-xl font-semibold">Schedule Summary</CardTitle>
+ </CardHeader>
+ <CardContent>
+ <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+ <div className="text-center">
+ <div className="p-4 bg-blue-50 rounded-lg mb-3">
+ <Calendar className="h-8 w-8 text-blue-600 mx-auto" />
+ </div>
+ <h3 className="font-semibold text-gray-900">Working Hours</h3>
+ <p className="text-2xl font-bold text-blue-600">9 AM - 3 PM</p>
+ <p className="text-sm text-gray-600">Monday to Wednesday</p>
+ </div>
+ <div className="text-center">
+ <div className="p-4 bg-green-50 rounded-lg mb-3">
+ <User className="h-8 w-8 text-green-600 mx-auto" />
+ </div>
+ <h3 className="font-semibold text-gray-900">Patients/Day</h3>
+ <p className="text-2xl font-bold text-green-600">8-12</p>
+ <p className="text-sm text-gray-600">Average capacity</p>
+ </div>
+ <div className="text-center">
+ <div className="p-4 bg-purple-50 rounded-lg mb-3">
+ <Clock className="h-8 w-8 text-purple-600 mx-auto" />
+ </div>
+ <h3 className="font-semibold text-gray-900">Slot Duration</h3>
+ <p className="text-2xl font-bold text-purple-600">30 min</p>
+ <p className="text-sm text-gray-600">Per appointment</p>
+ </div>
+ </div>
+ </CardContent>
+ </Card>
+ </div>
+ )
 }

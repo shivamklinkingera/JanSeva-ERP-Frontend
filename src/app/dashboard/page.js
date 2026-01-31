@@ -1,64 +1,76 @@
+'use client'
 
-import { redirect } from 'next/navigation'
-import { createClient } from '@/lib/supabase/server'
+import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { apiClient } from '@/lib/api/client'
 import DashboardLayout from '@/components/layout/DashboardLayout'
 import SuperAdminDashboard from '@/components/dashboard/SuperAdminDashboard'
 import ClinicAdminDashboard from '@/components/dashboard/ClinicAdminDashboard'
 import DoctorDashboard from '@/components/dashboard/DoctorDashboard'
 import LabStaffDashboard from '@/components/dashboard/LabStaffDashboard'
 import ReceptionDashboard from '@/components/dashboard/ReceptionDashboard'
-import PatientDashboard from '@/components/dashboard/PatientDashboard'
 
-export default async function DashboardPage() {
-  const supabase = await createClient()
+export default function DashboardPage() {
+ const [user, setUser] = useState(null)
+ const [role, setRole] = useState('doctor')
+ const [loading, setLoading] = useState(true)
+ const router = useRouter()
 
-  const { data: { user } } = await supabase.auth.getUser()
+ useEffect(() => {
+ const checkAuth = async () => {
+ if (!apiClient.isAuthenticated()) {
+ router.push('/login')
+ return
+ }
 
-  if (!user) {
-    return redirect('/login')
-  }
+ try {
+ const userData = await apiClient.getMe()
+ setUser(userData)
+ setRole(userData.role || 'doctor')
+ } catch (error) {
+ console.error('Error fetching user data:', error)
+ apiClient.logout()
+ router.push('/login')
+ } finally {
+ setLoading(false)
+ }
+ }
 
-  // Get user role from user_metadata or fetch from database
-  let role = user.user_metadata?.role || 'patient'
-  
-  // If role not in metadata, fetch from database
-  if (!role || role === 'patient') {
-    try {
-      const { data: userData } = await supabase
-        .from('users')
-        .select('roles(name)')
-        .eq('id', user.id)
-        .single()
-      
-      if (userData?.roles?.name) {
-        role = userData.roles.name
-      }
-    } catch (error) {
-      console.error('Error fetching user role:', error)
-    }
-  }
-  
-  const renderDashboard = () => {
-    switch (role) {
-      case 'super_admin':
-        return <SuperAdminDashboard user={user} />
-      case 'clinic_admin':
-        return <ClinicAdminDashboard user={user} />
-      case 'doctor':
-        return <DoctorDashboard user={user} />
-      case 'lab_staff':
-        return <LabStaffDashboard user={user} />
-      case 'receptionist':
-        return <ReceptionDashboard user={user} />
-      case 'patient':
-      default:
-        return <PatientDashboard user={user} />
-    }
-  }
+ checkAuth()
+ }, [router])
 
-  return (
-    <DashboardLayout role={role} user={user}>
-       {renderDashboard()}
-    </DashboardLayout>
-  )
+ if (loading) {
+ return (
+ <div className="min-h-screen flex items-center justify-center">
+ <div className="text-lg">Loading...</div>
+ </div>
+ )
+ }
+
+ if (!user) {
+ return null
+ }
+
+ const renderDashboard = () => {
+ switch (role) {
+ case 'super_admin':
+ return <SuperAdminDashboard user={user} />
+ case 'clinic_admin':
+ return <ClinicAdminDashboard user={user} />
+ case 'doctor':
+ return <DoctorDashboard user={user} />
+ case 'lab_staff':
+ return <LabStaffDashboard user={user} />
+ case 'receptionist':
+ return <ReceptionDashboard user={user} />
+ default:
+ return <DoctorDashboard user={user} />
+ }
+ }
+
+ return (
+ <DashboardLayout role={role} user={user}>
+ {renderDashboard()}
+ </DashboardLayout>
+ )
 }

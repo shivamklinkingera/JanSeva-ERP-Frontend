@@ -1,0 +1,36 @@
+/* Fix for typing issues - Add to globals.css */
+
+/* Disable autocomplete and suggestions globally */
+input, textarea, select {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+}
+
+/* Disable browser autocomplete */
+input[type="text"],
+input[type="email"],
+input[type="tel"],
+input[type="search"],
+textarea {
+  autocomplete: off !important;
+  -webkit-autocomplete: off !important;
+}
+
+/* Disable spell check and auto-correct */
+input, textarea {
+  spellcheck: false !important;
+  autocorrect: off !important;
+  autocapitalize: off !important;
+}
+
+/* Disable browser suggestions */
+input::-webkit-contacts-auto-fill-button,
+input::-webkit-credentials-auto-fill-button {
+  visibility: hidden;
+  display: none !important;
+  pointer-events: none;
+  height: 0;
+  width: 0;
+  margin: 0;
+}

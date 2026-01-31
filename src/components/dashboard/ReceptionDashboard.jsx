@@ -1,298 +1,278 @@
 'use client'
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { useState, useEffect } from 'react'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { 
-  Calendar, 
-  Users, 
-  Clock, 
-  Phone,
-  UserCheck,
-  CreditCard,
-  FileText,
-  AlertCircle,
-  CheckCircle,
-  UserPlus
-} from 'lucide-react'
+import { Dialog, DialogContent, DialogTrigger, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Users, Clock, CreditCard, UserCheck, Phone, Plus, Calendar, Workflow } from 'lucide-react'
+import AppointmentManagement from './AppointmentManagement'
+import AppointmentBookingForm from './AppointmentBookingForm'
+import WorkflowManagement from './WorkflowManagement'
+
+const StatCard = ({ title, value, icon: Icon, color = 'blue' }) => (
+ <Card>
+ <CardContent className="p-6">
+ <div className="flex items-center justify-between">
+ <div>
+ <p className="text-sm font-medium text-gray-600">{title}</p>
+ <p className={`text-3xl font-bold text-${color}-600`}>{value}</p>
+ </div>
+ <div className={`p-3 bg-${color}-100 rounded-full`}>
+ <Icon className={`h-6 w-6 text-${color}-600`} />
+ </div>
+ </div>
+ </CardContent>
+ </Card>
+)
 
 export default function ReceptionDashboard({ user }) {
-  const router = useRouter()
+ const [stats, setStats] = useState({
+ checkedInToday: 0,
+ todayRevenue: 0,
+ totalPatients: 0,
+ pendingTasks: 0
+ })
+ const [activeSection, setActiveSection] = useState('overview')
+ const [showBookingForm, setShowBookingForm] = useState(false)
 
-  const stats = [
-    { title: "Today's Appointments", value: "32", change: "+8", icon: Calendar, color: "text-blue-600" },
-    { title: "Checked In", value: "18", change: "+5", icon: UserCheck, color: "text-green-600" },
-    { title: "Waiting Patients", value: "7", change: "+2", icon: Clock, color: "text-orange-600" },
-    { title: "Pending Payments", value: "5", change: "-2", icon: CreditCard, color: "text-red-600" }
-  ]
+ useEffect(() => {
+ const handleHashChange = () => {
+ const hash = window.location.hash.replace('#', '')
+ if (hash) setActiveSection(hash)
+ }
 
-  const todayAppointments = [
-    { time: "09:00 AM", patient: "John Doe", doctor: "Dr. Smith", status: "Checked In", phone: "9876543210" },
-    { time: "09:30 AM", patient: "Jane Smith", doctor: "Dr. Johnson", status: "Waiting", phone: "9876543211" },
-    { time: "10:00 AM", patient: "Bob Wilson", doctor: "Dr. Brown", status: "In Progress", phone: "9876543212" },
-    { time: "10:30 AM", patient: "Alice Brown", doctor: "Dr. Davis", status: "Scheduled", phone: "9876543213" }
-  ]
+ window.addEventListener('hashchange', handleHashChange)
+ handleHashChange()
+ fetchStats()
 
-  const waitingQueue = [
-    { patient: "Sarah Johnson", doctor: "Dr. Smith", waitTime: "15 mins", priority: "Normal" },
-    { patient: "Michael Chen", doctor: "Dr. Johnson", waitTime: "25 mins", priority: "Urgent" },
-    { patient: "Emily Davis", doctor: "Dr. Brown", waitTime: "10 mins", priority: "Normal" },
-    { patient: "Robert Wilson", doctor: "Dr. Davis", waitTime: "30 mins", priority: "High" }
-  ]
+ return () => window.removeEventListener('hashchange', handleHashChange)
+ }, [])
 
-  const pendingPayments = [
-    { patient: "John Doe", amount: "₹2,400", service: "Consultation", time: "2 hours ago" },
-    { patient: "Jane Smith", amount: "₹1,800", service: "Lab Tests", time: "1 hour ago" },
-    { patient: "Bob Wilson", amount: "₹3,200", service: "X-Ray + Consultation", time: "30 mins ago" },
-    { patient: "Alice Brown", amount: "₹1,500", service: "Follow-up", time: "15 mins ago" }
-  ]
+ const fetchStats = async () => {
+ try {
+ const response = await fetch('/api/v1/appointments/stats', {
+ headers: {
+ 'Authorization': `Bearer ${localStorage.getItem('token')}`
+ }
+ })
+ if (!response.ok) {
+ throw new Error('Failed to fetch stats')
+ }
+ const data = await response.json()
+ if (data.success) {
+ setStats({
+ checkedInToday: data.stats.checkedInToday,
+ todayRevenue: data.stats.todayRevenue,
+ totalPatients: data.stats.todayAppointments,
+ pendingTasks: data.stats.labPending
+ })
+ }
+ } catch (error) {
+ // Use mock data when API fails
+ setStats({
+ checkedInToday: 5,
+ todayRevenue: 2500,
+ totalPatients: 12,
+ pendingTasks: 3
+ })
+ }
+ }
 
-  const recentActivities = [
-    { action: "Patient checked in", patient: "John Doe", time: "5 mins ago", type: "checkin" },
-    { action: "Appointment scheduled", patient: "New Patient", time: "10 mins ago", type: "schedule" },
-    { action: "Payment received", patient: "Sarah Johnson", time: "15 mins ago", type: "payment" },
-    { action: "Patient called", patient: "Michael Chen", time: "20 mins ago", type: "call" }
-  ]
+ const handleAppointmentBooked = () => {
+ setShowBookingForm(false)
+ fetchStats()
+ }
 
-  const handleQuickAction = (action) => {
-    const routes = {
-      'New Appointment': '/dashboard/appointments',
-      'Check In': '/dashboard/queue-management',
-      'Billing': '/dashboard/billing',
-      'Patient Records': '/dashboard/patients'
-    }
-    if (routes[action]) {
-      router.push(routes[action])
-    }
-  }
+ const renderOverview = () => (
+ <div className="space-y-6">
+ <div className="flex justify-between items-center">
+ <h2 className="text-xl font-semibold">Reception Overview</h2>
+ <Button 
+ className="bg-blue-600 hover:bg-blue-700"
+ onClick={() => { setActiveSection('book-appointment'); window.location.hash = 'book-appointment' }}
+ >
+ <Plus className="h-4 w-4 mr-2" />
+ Book Appointment
+ </Button>
+ </div>
 
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-pink-50 p-4 sm:p-6">
-      <div className="max-w-7xl mx-auto space-y-6">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-pink-600 to-purple-600 bg-clip-text text-transparent">
-              Reception Dashboard
-            </h1>
-            <p className="text-muted-foreground mt-1">
-              Welcome back, {user?.user_metadata?.full_name || 'Reception Staff'}
-            </p>
-          </div>
-          <div className="flex flex-col sm:flex-row gap-2">
-            <Button variant="outline" size="sm" onClick={() => handleQuickAction('New Appointment')} className="w-full sm:w-auto">
-              <Calendar className="h-4 w-4 mr-2" />
-              New Appointment
-            </Button>
-            <Button size="sm" className="bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-700 hover:to-purple-700 w-full sm:w-auto" onClick={() => handleQuickAction('Check In')}>
-              <UserCheck className="h-4 w-4 mr-2" />
-              Check In Patient
-            </Button>
-          </div>
-        </div>
+ <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+ <StatCard title="Checked In Today" value={stats.checkedInToday} icon={UserCheck} color="green" />
+ <StatCard title="Today Revenue" value={`₹${stats.todayRevenue}`} icon={CreditCard} color="purple" />
+ <StatCard title="Today's Appointments" value={stats.totalPatients} icon={Users} color="blue" />
+ <StatCard title="Lab Pending" value={stats.pendingTasks} icon={Clock} color="orange" />
+ </div>
 
-        {/* Stats Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {stats.map((stat, index) => (
-            <Card key={index} className="bg-white/80 backdrop-blur-sm border-0 shadow-lg hover:shadow-xl transition-all duration-300 hover:-translate-y-1">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">{stat.title}</CardTitle>
-                <stat.icon className={`h-4 w-4 ${stat.color}`} />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{stat.value}</div>
-                <p className="text-xs text-muted-foreground">
-                  <span className={stat.change.startsWith('+') ? 'text-green-600' : 'text-red-600'}>{stat.change}</span> from yesterday
-                </p>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+ <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+ <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => { setActiveSection('workflow'); window.location.hash = 'workflow' }}>
+ <CardContent className="p-4">
+ <div className="flex items-center space-x-3">
+ <div className="p-2 bg-blue-100 rounded-lg">
+ <Workflow className="h-5 w-5 text-blue-600" />
+ </div>
+ <div>
+ <h3 className="font-semibold text-gray-900">Workflow</h3>
+ <p className="text-sm text-gray-600">Manage patient flow</p>
+ </div>
+ </div>
+ </CardContent>
+ </Card>
 
-        {/* Main Content Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Today's Appointments */}
-          <Card className="bg-white/80 backdrop-blur-sm border-0 shadow-lg">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Calendar className="h-5 w-5 text-blue-600" />
-                Today's Appointments
-              </CardTitle>
-              <CardDescription>Scheduled appointments for today</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-3">
-                {todayAppointments.map((appointment, index) => (
-                  <div key={index} className="flex flex-col sm:flex-row sm:items-center justify-between p-3 border rounded-lg hover:bg-slate-50 transition-colors cursor-pointer gap-2">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2">
-                        <p className="font-medium">{appointment.patient}</p>
-                        <Button variant="ghost" size="sm" className="h-6 w-6 p-0">
-                          <Phone className="h-3 w-3" />
-                        </Button>
-                      </div>
-                      <p className="text-sm text-muted-foreground">
-                        {appointment.time} • {appointment.doctor}
-                      </p>
-                    </div>
-                    <Badge variant={
-                      appointment.status === 'In Progress' ? 'default' : 
-                      appointment.status === 'Checked In' ? 'secondary' : 
-                      appointment.status === 'Waiting' ? 'outline' : 'outline'
-                    } className={`w-fit ${
-                      appointment.status === 'In Progress' ? 'bg-gradient-to-r from-blue-600 to-indigo-600' : 
-                      appointment.status === 'Checked In' ? 'bg-gradient-to-r from-green-600 to-emerald-600' : ''
-                    }`}>
-                      {appointment.status}
-                    </Badge>
-                  </div>
-                ))}
-              </div>
-              <Button className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700" onClick={() => router.push('/dashboard/appointments')}>
-                View All Appointments
-              </Button>
-            </CardContent>
-          </Card>
+ <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => { setActiveSection('queue'); window.location.hash = 'queue' }}>
+ <CardContent className="p-4">
+ <div className="flex items-center space-x-3">
+ <div className="p-2 bg-orange-100 rounded-lg">
+ <Users className="h-5 w-5 text-orange-600" />
+ </div>
+ <div>
+ <h3 className="font-semibold text-gray-900">Queue</h3>
+ <p className="text-sm text-gray-600">Manage waiting queue</p>
+ </div>
+ </div>
+ </CardContent>
+ </Card>
 
-          {/* Waiting Queue */}
-          <Card className="bg-white/80 backdrop-blur-sm border-0 shadow-lg">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Clock className="h-5 w-5 text-orange-600" />
-                Waiting Queue
-              </CardTitle>
-              <CardDescription>Patients currently waiting</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-3">
-                {waitingQueue.map((patient, index) => (
-                  <div key={index} className="flex flex-col sm:flex-row sm:items-center justify-between p-3 border rounded-lg hover:bg-slate-50 transition-colors cursor-pointer gap-2">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2">
-                        <p className="font-medium">{patient.patient}</p>
-                        {patient.priority === 'Urgent' && (
-                          <AlertCircle className="h-4 w-4 text-red-500 flex-shrink-0" />
-                        )}
-                      </div>
-                      <p className="text-sm text-muted-foreground">
-                        {patient.doctor} • Waiting: {patient.waitTime}
-                      </p>
-                    </div>
-                    <Badge variant={
-                      patient.priority === 'Urgent' ? 'destructive' : 
-                      patient.priority === 'High' ? 'secondary' : 'outline'
-                    } className={`w-fit ${
-                      patient.priority === 'High' ? 'bg-gradient-to-r from-orange-600 to-red-600' : ''
-                    }`}>
-                      {patient.priority}
-                    </Badge>
-                  </div>
-                ))}
-              </div>
-              <Button className="w-full bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-700 hover:to-red-700" onClick={() => router.push('/dashboard/queue-management')}>
-                Manage Queue
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
+ <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => { setActiveSection('billing'); window.location.hash = 'billing' }}>
+ <CardContent className="p-4">
+ <div className="flex items-center space-x-3">
+ <div className="p-2 bg-purple-100 rounded-lg">
+ <CreditCard className="h-5 w-5 text-purple-600" />
+ </div>
+ <div>
+ <h3 className="font-semibold text-gray-900">Billing</h3>
+ <p className="text-sm text-gray-600">Process payments</p>
+ </div>
+ </div>
+ </CardContent>
+ </Card>
 
-        {/* Bottom Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Pending Payments */}
-          <Card className="bg-white/80 backdrop-blur-sm border-0 shadow-lg">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <CreditCard className="h-5 w-5 text-green-600" />
-                Pending Payments
-              </CardTitle>
-              <CardDescription>Outstanding patient payments</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-3">
-                {pendingPayments.map((payment, index) => (
-                  <div key={index} className="flex flex-col sm:flex-row sm:items-center justify-between p-3 border rounded-lg hover:bg-slate-50 transition-colors cursor-pointer gap-2">
-                    <div className="flex-1">
-                      <p className="font-medium">{payment.patient}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {payment.service} • {payment.time}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium text-green-600">{payment.amount}</span>
-                      <Button size="sm" variant="outline">
-                        Collect
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <Button className="w-full bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700" onClick={() => router.push('/dashboard/billing')}>
-                View All Payments
-              </Button>
-            </CardContent>
-          </Card>
+ <Card className="cursor-pointer hover:shadow-md transition-shadow">
+ <CardContent className="p-4">
+ <div className="flex items-center space-x-3">
+ <div className="p-2 bg-green-100 rounded-lg">
+ <Phone className="h-5 w-5 text-green-600" />
+ </div>
+ <div>
+ <h3 className="font-semibold text-gray-900">Contact</h3>
+ <p className="text-sm text-gray-600">Patient communication</p>
+ </div>
+ </div>
+ </CardContent>
+ </Card>
+ </div>
+ </div>
+ )
 
-          {/* Recent Activities */}
-          <Card className="bg-white/80 backdrop-blur-sm border-0 shadow-lg">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <FileText className="h-5 w-5 text-purple-600" />
-                Recent Activities
-              </CardTitle>
-              <CardDescription>Latest reception activities</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-3">
-                {recentActivities.map((activity, index) => (
-                  <div key={index} className="flex items-start gap-3 p-3 border rounded-lg hover:bg-slate-50 transition-colors">
-                    <div className={`w-2 h-2 rounded-full mt-2 flex-shrink-0 ${
-                      activity.type === 'checkin' ? 'bg-green-500' : 
-                      activity.type === 'schedule' ? 'bg-blue-500' : 
-                      activity.type === 'payment' ? 'bg-emerald-500' : 'bg-purple-500'
-                    }`} />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium">{activity.action}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {activity.patient} • {activity.time}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+ const renderQueue = () => (
+ <div className="space-y-6">
+ <div className="flex justify-between items-center">
+ <h2 className="text-xl font-semibold">Queue Management</h2>
+ <Badge variant="outline">0 Waiting</Badge>
+ </div>
 
-        {/* Quick Actions */}
-        <Card className="bg-gradient-to-br from-slate-50 to-pink-50 border-0 shadow-lg">
-          <CardHeader>
-            <CardTitle>Quick Actions</CardTitle>
-            <CardDescription>Frequently used reception functions</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              <Button variant="outline" className="h-20 flex-col hover:bg-blue-50 hover:border-blue-300 transition-all" onClick={() => router.push('/dashboard/appointments')}>
-                <UserPlus className="h-6 w-6 mb-2 text-blue-600" />
-                <span className="text-xs text-center">New Patient</span>
-              </Button>
-              <Button variant="outline" className="h-20 flex-col hover:bg-green-50 hover:border-green-300 transition-all" onClick={() => handleQuickAction('Check In')}>
-                <CheckCircle className="h-6 w-6 mb-2 text-green-600" />
-                <span className="text-xs text-center">Check In</span>
-              </Button>
-              <Button variant="outline" className="h-20 flex-col hover:bg-purple-50 hover:border-purple-300 transition-all" onClick={() => handleQuickAction('Billing')}>
-                <CreditCard className="h-6 w-6 mb-2 text-purple-600" />
-                <span className="text-xs text-center">Billing</span>
-              </Button>
-              <Button variant="outline" className="h-20 flex-col hover:bg-orange-50 hover:border-orange-300 transition-all" onClick={() => router.push('/dashboard/queue-management')}>
-                <Users className="h-6 w-6 mb-2 text-orange-600" />
-                <span className="text-xs text-center">Queue</span>
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
-  )
+ <Card>
+ <CardHeader>
+ <CardTitle className="flex items-center justify-between">
+ Current Queue
+ <Clock className="h-5 w-5 text-orange-500" />
+ </CardTitle>
+ </CardHeader>
+ <CardContent>
+ <div className="text-center py-8 text-gray-500">
+ <Users className="h-12 w-12 mx-auto mb-2 opacity-50" />
+ <p>No patients in queue</p>
+ </div>
+ </CardContent>
+ </Card>
+ </div>
+ )
+
+ const renderBilling = () => (
+ <div className="space-y-6">
+ <div className="flex justify-between items-center">
+ <h2 className="text-xl font-semibold">Billing & Payments</h2>
+ <Badge variant="outline">₹{stats.todayRevenue} Today</Badge>
+ </div>
+
+ <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+ <Card>
+ <CardContent className="p-4">
+ <div className="flex items-center justify-between">
+ <div>
+ <p className="text-sm text-gray-600">Today's Revenue</p>
+ <p className="text-2xl font-bold text-green-600">₹{stats.todayRevenue}</p>
+ </div>
+ <CreditCard className="h-8 w-8 text-green-600" />
+ </div>
+ </CardContent>
+ </Card>
+ <Card>
+ <CardContent className="p-4">
+ <div className="flex items-center justify-between">
+ <div>
+ <p className="text-sm text-gray-600">Paid Bills</p>
+ <p className="text-2xl font-bold text-blue-600">{stats.checkedInToday}</p>
+ </div>
+ <UserCheck className="h-8 w-8 text-blue-600" />
+ </div>
+ </CardContent>
+ </Card>
+ <Card>
+ <CardContent className="p-4">
+ <div className="flex items-center justify-between">
+ <div>
+ <p className="text-sm text-gray-600">Pending</p>
+ <p className="text-2xl font-bold text-orange-600">{stats.pendingTasks}</p>
+ </div>
+ <Clock className="h-8 w-8 text-orange-600" />
+ </div>
+ </CardContent>
+ </Card>
+ <Card>
+ <CardContent className="p-4">
+ <div className="flex items-center justify-between">
+ <div>
+ <p className="text-sm text-gray-600">Total Appointments</p>
+ <p className="text-2xl font-bold text-purple-600">{stats.totalPatients}</p>
+ </div>
+ <Users className="h-8 w-8 text-purple-600" />
+ </div>
+ </CardContent>
+ </Card>
+ </div>
+
+ <div className="text-center py-8 text-gray-500">
+ <CreditCard className="h-12 w-12 mx-auto mb-2 opacity-50" />
+ <p>Billing management coming soon</p>
+ </div>
+ </div>
+ )
+
+ const renderWorkflow = () => (
+ <WorkflowManagement userRole="receptionist" />
+ )
+
+ const renderBookAppointment = () => (
+ <AppointmentBookingForm 
+ onClose={() => { setActiveSection('overview'); window.location.hash = 'overview' }}
+ onSuccess={() => { setActiveSection('overview'); window.location.hash = 'overview'; fetchStats() }}
+ />
+ )
+
+ return (
+ <div className="space-y-6">
+ <div className="bg-gradient-to-r from-pink-600 to-rose-600 rounded-lg p-6 text-white">
+ <h1 className="text-2xl font-bold mb-2">Reception Dashboard</h1>
+ <p className="text-pink-100">Manage patient check-ins, appointments, and workflow</p>
+ </div>
+
+ {activeSection === 'overview' && renderOverview()}
+ {activeSection === 'book-appointment' && renderBookAppointment()}
+ {activeSection === 'appointments' && <AppointmentManagement />}
+ {activeSection === 'workflow' && renderWorkflow()}
+ {activeSection === 'queue' && renderQueue()}
+ {activeSection === 'billing' && renderBilling()}
+ </div>
+ )
 }
